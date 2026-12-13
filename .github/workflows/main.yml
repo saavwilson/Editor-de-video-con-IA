@@ -1,0 +1,109 @@
+name: Build FWS Editor Mac DMG
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: fws-app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare folder without spaces
+        working-directory: .
+        run: mv "Prueba MAC/FWS-Editor-Mac" fws-app
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: fws-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & generate icons
+        run: |
+          npm run typecheck
+          npm run icons
+
+      - name: Verify Firebase config
+        shell: bash
+        env:
+          S_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          S_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          S_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          S_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          S_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          S_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: |
+          [ -n "$S_API_KEY" ] && echo "VITE_FIREBASE_API_KEY=$S_API_KEY" >> "$GITHUB_ENV" || true
+          [ -n "$S_AUTH_DOMAIN" ] && echo "VITE_FIREBASE_AUTH_DOMAIN=$S_AUTH_DOMAIN" >> "$GITHUB_ENV" || true
+          [ -n "$S_PROJECT_ID" ] && echo "VITE_FIREBASE_PROJECT_ID=$S_PROJECT_ID" >> "$GITHUB_ENV" || true
+          [ -n "$S_STORAGE_BUCKET" ] && echo "VITE_FIREBASE_STORAGE_BUCKET=$S_STORAGE_BUCKET" >> "$GITHUB_ENV" || true
+          [ -n "$S_MESSAGING_SENDER_ID" ] && echo "VITE_FIREBASE_MESSAGING_SENDER_ID=$S_MESSAGING_SENDER_ID" >> "$GITHUB_ENV" || true
+          [ -n "$S_APP_ID" ] && echo "VITE_FIREBASE_APP_ID=$S_APP_ID" >> "$GITHUB_ENV" || true
+          if [ -z "$S_API_KEY" ] && [ ! -f ".env.local" ]; then
+            echo "::error::Falta .env.local dentro de Prueba MAC/FWS-Editor-Mac."
+            exit 1
+          fi
+
+      - name: Build renderer and main bundles
+        run: npm run build
+
+      - name: Build static whisper-cli (arm64) & Apple Silicon DMG
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git /tmp/whisper-cpp
+          cmake -B /tmp/whisper-arm64 -S /tmp/whisper-cpp \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_NATIVE=OFF \
+            -DGGML_METAL=ON \
+            -DGGML_METAL_EMBED_LIBRARY=ON \
+            -DWHISPER_BUILD_TESTS=OFF \
+            -DWHISPER_BUILD_EXAMPLES=ON \
+            -DCMAKE_OSX_ARCHITECTURES=arm64
+          cmake --build /tmp/whisper-arm64 --target whisper-cli -j4
+          BIN_ARM64="$(find /tmp/whisper-arm64 -name whisper-cli -type f | head -n 1)"
+          mkdir -p build/bundled-tools
+          cp "$BIN_ARM64" build/bundled-tools/whisper-cli
+          chmod +x build/bundled-tools/whisper-cli
+          npx electron-builder --mac dmg --arm64
+
+      - name: Build static whisper-cli (x64) & Intel DMG
+        continue-on-error: true
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          cmake -B /tmp/whisper-x64 -S /tmp/whisper-cpp \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_NATIVE=OFF \
+            -DGGML_METAL=OFF \
+            -DGGML_AVX=OFF \
+            -DGGML_AVX2=OFF \
+            -DGGML_FMA=OFF \
+            -DGGML_F16C=OFF \
+            -DWHISPER_BUILD_TESTS=OFF \
+            -DWHISPER_BUILD_EXAMPLES=ON \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64
+          cmake --build /tmp/whisper-x64 --target whisper-cli -j4
+          BIN_X64="$(find /tmp/whisper-x64 -name whisper-cli -type f | head -n 1)"
+          cp "$BIN_X64" build/bundled-tools/whisper-cli
+          chmod +x build/bundled-tools/whisper-cli
+          npx electron-builder --mac dmg --x64
+
+      - name: Upload Mac DMG installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: FWS-Editor-Mac-DMG
+          path: fws-app/release/*.dmg
+          if-no-files-found: error
