@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #0D0B14;
+  --color-surface: #161224;
+  --color-surface-elevated: #1D1830;
+  --color-border-subtle: #26203A;
+
+  --color-brand-violet: #6D28D9;
+  --color-brand-indigo: #4F46E5;
+  --color-brand-lavender: #A78BFA;
+
+  --color-text-primary: #F5F3FF;
+  --color-text-secondary: #9E95B7;
+
+  --color-accent-amber: #FACC15;
+  --color-accent-amber-hover: #EAB308;
+
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter Variable", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --luma-canvas: #0D0B14;
+  --luma-surface: #161224;
+  --luma-surface-elevated: #1D1830;
+  --luma-border: #26203A;
+  --luma-violet: #6D28D9;
+  --luma-indigo: #4F46E5;
+  --luma-lavender: #A78BFA;
+  --luma-text: #F5F3FF;
+  --luma-text-muted: #9E95B7;
+  --luma-amber: #FACC15;
+  --luma-amber-hover: #EAB308;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: var(--luma-canvas);
+    color: var(--luma-text);
+    font-family: var(--font-sans);
+  }
+
+  button:focus-visible,
+  [role="button"]:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--luma-lavender);
+    outline-offset: 2px;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    background: color-mix(in oklab, var(--luma-canvas) 78%, transparent);
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+.luma-editorial-capsule {
+  background: color-mix(in oklab, var(--luma-canvas) 74%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in oklab, var(--luma-lavender) 24%, transparent);
+}
+
+.luma-neon-glow {
+  text-shadow:
+    0 0 12px color-mix(in oklab, var(--luma-lavender) 75%, transparent),
+    0 0 24px color-mix(in oklab, var(--luma-violet) 55%, transparent);
+}
+
+.luma-word-pop {
+  display: inline-block;
+  transform: scale(1.08);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
+}
+
+@keyframes luma-graphic-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.luma-graphic-in {
+  animation: luma-graphic-in 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.luma-wave-bar {
+  transition: height 120ms ease, opacity 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .luma-word-pop,
+  .luma-aspect-transition,
+  .luma-wave-bar {
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .luma-graphic-in {
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .luma-editorial-capsule {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid ButtonText;
+    backdrop-filter: none;
+  }
+
+  .luma-neon-glow {
+    text-shadow: none;
+  }
+}
